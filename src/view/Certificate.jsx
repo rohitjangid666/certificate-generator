@@ -2,7 +2,7 @@ import { useRef } from 'react';
 
 import moment from 'moment';
 import html2canvas from 'html2canvas';
-import jsPDF from 'jspdf';
+import { PDFDocument } from 'pdf-lib';
 
 import styles from '../assets/styles/certificateGenerator.module.scss';
 
@@ -19,12 +19,27 @@ const Certificate = ({ fullName, course, dateOfConductStart, dateOfConductEnd, s
       // use html2canvas to capture a screenshot of the certificate element
       const canvas = await html2canvas(certificateRef.current);
       const imgData = canvas.toDataURL('image/png');
-      // create a new jsPDF instance and add the screenshot as an image
-      const pdf = new jsPDF('l', 'mm', [1000, 670]);
-      pdf.addImage(imgData, 'PNG', 0, 0, 1000, 670); // adjust dimension as needed
+      
+      // create a new pdf-lib instance and add the screenshot as an image
+      const pdfDoc = await PDFDocument.create();
+      const page = pdfDoc.addPage([1000, 670]);
+      const pngImage = await pdfDoc.embedPng(imgData);
+      
+      page.drawImage(pngImage, {
+        x: 0,
+        y: 0,
+        width: 1000,
+        height: 670,
+      });
 
       // download the pdf file
-      pdf.save(`${fullName.split(' ').join('_')}_certificate`);
+      const pdfBytes = await pdfDoc.save();
+      const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `${fullName.split(' ').join('_')}_certificate.pdf`;
+      link.click();
+      URL.revokeObjectURL(link.href);
     } catch (error) {
       console.log(`error: `, error);
     }
